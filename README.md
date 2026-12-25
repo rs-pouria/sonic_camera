@@ -1,112 +1,271 @@
-# SonicCam-64
+<div align="center" dir="rtl">
 
-Made with <a href="https://github.com/BackplaneWorks/Backplane"><img src="https://raw.githubusercontent.com/BackplaneWorks/Backplane/b25d653ed177773ffa354bd727b68f56671b9385/assets/icon/backplane-128.png" width="22" height="22" align="absmiddle" alt=""> <strong>Backplane</strong></a>
+# SonicCam-64 — دوربین آکوستیک فراصوت ۶۴ کاناله متن‌باز
 
-**An open-hardware, single-cable USB-C 64-channel ultrasonic acoustic camera — ~$100 core BOM, running live on Linux and Android.**
+**یک دوربین تصویربرداری صوتی و فراصوتی حرفه‌ای با ۶۴ میکروفون MEMS، پردازنده FPGA و فقط یک کابل USB-C — با هزینه ساخت حدود ۱۰۰ دلار!**
 
-Sixty-four ultrasonic MEMS microphones arranged in a 146 mm Vogel spiral around a coaxial optical camera capture synchronous 96 kS/s audio through a Cyclone IV E FPGA (`EP4CE10`) and stream raw 64-channel PCM (`12.7 MB/s`) + live video over a single USB-C cable.
+[![Hardware](https://img.shields.io/badge/Hardware-Open_Source-00c853?style=for-the-badge)](boards/main/)
+[![Microphones](https://img.shields.io/badge/Array-64x_MEMS_Ultrasonic-2979ff?style=for-the-badge)](#مشخصات-فنی)
+[![FPGA](https://img.shields.io/badge/FPGA-Cyclone_IV_E_(EP4CE10)-ff6d00?style=for-the-badge)](fpga/)
+[![Interface](https://img.shields.io/badge/Cable-Single_USB--C-aa00ff?style=for-the-badge)](#معماری-سیستم)
+[![BOM](https://img.shields.io/badge/Core_BOM-~%24100-00b8d4?style=for-the-badge)](#برآورد-هزینه-ساخت)
+[![Platforms](https://img.shields.io/badge/Apps-Linux_%26_Android-37474f?style=for-the-badge)](#نرمافزارها-لینوکس-و-اندروید)
 
-**[Assembly & Bring-Up Guide](docs/ASSEMBLY_AND_BRINGUP.md)** · **[Hardware Specs](#specifications)** · **[Software (PC & Android)](#software-pc--android)** · **[Manufacturing Files](mfg/main/)** · **[CAD Enclosures](mech/)**
-
----
-
-## Live Hardware Demo
-
-Recorded directly on an Android phone plugged into SonicCam-64 via USB-C OTG (real-time native C11 Functional Beamforming + coaxial 720p UVC camera + live 0–48 kHz spectrum):
-
-![SonicCam-64 live 64-channel acoustic camera demo tracking a meowing cat on Android](docs/renders/soniccam_live_cat_demo.gif)
-
-**[Watch / Download Full 720p Clip with Audio (`soniccam_live_cat_demo.mp4`, 11 s)](https://github.com/jlcjak/sonic_camera/raw/main/docs/renders/soniccam_live_cat_demo.mp4)**
-
-### Built Hardware (Assembled Prototype in 3D-Printed FDM Case)
-
-| Front — 64-Mic Matte-Black Acoustic Face & Coaxial M12 Lens | Rear — Slim 3-Part FDM Enclosure, Grip & Single USB-C Cable |
-|---|---|
-| ![Assembled SonicCam-64 front acoustic face and coaxial M12 lens](docs/renders/soniccam_assembled_front_real.jpg) | ![Assembled SonicCam-64 rear 3D-printed FDM enclosure and grip](docs/renders/soniccam_assembled_back_real.jpg) |
-
-> **Verified on real hardware:** 64/64 microphones live (`0.92–0.99` low-frequency phase coherence), `12.71 MB/s` sustained 96 kS/s Sync FT245 FIFO streaming with `0` sequence gaps and `0` FIFO overruns, live `SHT40` speed-of-sound compensation, and simultaneous 720p UVC video over one USB-C cable.
+**🇮🇷 فارسی** | **[🇬🇧 English](README_EN.md)**
 
 ---
 
-## Why Build This?
+**[🛠️ راهنمای کامل ساخت و راه‌اندازی](docs/ASSEMBLY_AND_BRINGUP.md)** · **[📊 مشخصات فنی](#مشخصات-فنی)** · **[💰 هزینه ساخت](#برآورد-هزینه-ساخت)** · **[🧩 فایل‌های تولید PCB](mfg/main/)** · **[🖨️ فایل‌های قاب سه‌بعدی](mech/)** · **[📱 اپ اندروید](android/)**
 
-Commercial 64-channel ultrasonic acoustic cameras (such as the Fluke ii900, HIKMICRO AI56, and Sorama CAM64) cost **$4,000 – $12,000+** and typically lock down raw microphone streams. SonicCam-64 puts the same core 64-MEMS ultrasonic array physics on a single-sided 4-layer PCB with ~$62 in electronic parts (~$100 core BOM with PCB & camera), and gives you **full uncompressed 64-channel `96 kS/s` data access** plus ready-to-run PC and Android apps.
-
----
-
-## Specifications
-
-| Feature | Specification |
-|---|---|
-| **Microphone Array** | 64× Knowles `SPH0641LM4H-1` bottom-port ultrasonic PDM MEMS mics in a 146.2 mm Vogel spiral |
-| **Bandwidth & Sample Rate** | ~0.1 – 48 kHz (`3.072 MHz` PDM clock → `96 kS/s` or `48 kS/s` synchronous 64-ch PCM) |
-| **Angular Resolution** | ~12° @ 10 kHz · ~6° @ 20 kHz · **~3.0° × 3.7° @ 40 kHz** (compressed-air/vacuum leak sweet spot) |
-| **FPGA** | Intel/Altera Cyclone IV E `EP4CE10E22I7N` (64-ch DDR PDM capture, 4-lane TDM 3rd-order CIC, 16 KB async FIFO) |
-| **Supervisor & Calibration** | `RP2040` (auto-loads FPGA bitstream over 8 MHz PIO Passive Serial on boot) + `SHT40` live temp/RH speed-of-sound sensor |
-| **Single-Cable USB-C** | Onboard `FE1.1S` USB 2.0 HS hub combining `FT232HL` (60 MHz Sync FT245 FIFO), `RP2040` CDC, and coaxial M12 UVC camera (`J2`) |
-| **PCB** | 168 mm octagonal 4-layer FR-4, 1.6 mm, matte-black soldermask, ENIG, single-sided top assembly, solid `In1.Cu` GND plane |
-| **Core BOM Cost** | **$61.65** PCBA components (275 parts) · **~$97–$103** core sensor head (PCB + parts + UVC cam + fasteners, amortized @ qty 5) |
+</div>
 
 ---
 
-## How to Build One
+<div dir="rtl">
 
-Full step-by-step details, pinout tables, and bring-up commands are in **[docs/ASSEMBLY_AND_BRINGUP.md](docs/ASSEMBLY_AND_BRINGUP.md)**.
+شصت‌وچهار میکروفون فراصوت **MEMS** در یک چیدمان **مارپیچ ووگل (Vogel Spiral)** با قطر ۱۴۶ میلی‌متر اطراف یک لنز دوربین هم‌محور قرار گرفته‌اند. پردازنده **FPGA (Cyclone IV E `EP4CE10`)** صدای هم‌زمان ۶۴ کانال را با نرخ `96 kS/s` دریافت و بسته‌بندی می‌کند و جریان خام ۶۴ کاناله PCM (`12.7 MB/s`) را به‌همراه تصویر زنده دوربین نوری `720p UVC` از طریق **فقط یک کابل USB-C** مستقیماً به گوشی اندرویدی یا کامپیوتر لینوکسی می‌فرستد.
 
-1. **Order the PCB + Top PCBA:** Upload [soniccam_main_gerbers.zip](mfg/main/soniccam_main_gerbers.zip), [soniccam_main_bom.csv](mfg/main/soniccam_main_bom.csv), and [soniccam_main_cpl.csv](mfg/main/soniccam_main_cpl.csv) (`0` ERC errors, `0` DRC errors, `0` unconnected pads).
-2. **Connect the Coaxial UVC Camera (`J2`):** Use a 32×32 mm M12 USB 2.0 camera (tested with Innomaker `U20CAM-1080p-S1`, `V M P G G` pinout). Connect to `J2` (`+5V, D-, D+, GND`) using either:
-   - a **custom 5-pin JST-PH 2.0 mm → 4-pin JST-GH 1.25 mm cable** (1:1 straight across, zero crossovers), **or**
-   - **direct hardwiring** by desoldering both headers and soldering 4 short wires (`D+/D-` lightly twisted). See the exact pinout table in [Step 2 of the Assembly Guide](docs/ASSEMBLY_AND_BRINGUP.md#step-2--wire--mount-the-coaxial-m12-uvc-camera-module).
-3. **3D-Print an Enclosure:**
-   - **Fast FDM Slim Case** ([mech/fdm_case/](mech/fdm_case/)): open-front 3-part case + camera mount (`back`, `clip`, `grip`, `cam_mount`), prints on one plate with `6× M3×12` screws + `6× M3` hex nuts (no heat-set inserts).
-   - **Full Enclosed Housing** ([mech/](mech/)): 3-part MJF PA12 / FDM shell (`front_baffle`, `rear_shell`, `pistol_grip`) with 64 chamfered acoustic horns and brass heat-set inserts.
-4. **Flash Firmware & EEPROM:**
-   - Copy MicroPython `.uf2` to `RP2040` (`RPI-RP2`), then upload `fw/rp2040/main.py` and `fpga/output_files/soniccam.rbf`. The FPGA boots automatically on every power-up.
-   - Program the `FT232HL` EEPROM once with `python host/program_ft232h_eeprom.py --program` (sets 245 FIFO mode with `PWRSAV#` cleanly disabled).
+## 🎥 دمو زنده روی سخت‌افزار واقعی
 
----
+این ویدیو به‌صورت مستقیم روی یک گوشی اندرویدی متصل به **SonicCam-64** با کابل USB-C OTG ضبط شده است (الگوریتم هم‌زمان C11 Functional Beamforming + دوربین هم‌محور `720p UVC` + طیف‌سنج زنده `0–48 kHz`):
 
-## Software (PC & Android)
+</div>
 
-- **PC Live Web App (`host/soniccam_web.py`):** Runs `~20 fps` eigen-cleaned **Functional Beamforming** (`DAS / Sharp ν=6 / Laser ν=10`) with dual-stage **Noise Squelch** (clean silent-room video), live 0–48 kHz spectrum, coaxial UVC video overlay, and built-in Left/Right test audio in your browser at `http://127.0.0.1:8765`.
-- **Android USB-OTG App (`android/`):** Standalone app (built via `./android/build_apk.sh`) that talks directly to `RP2040`, `FT232HL`, and the UVC camera (`usbdevfs` isochronous MJPEG — no root required), runs native C11 Functional Beamforming in real time, supports Portrait & Landscape + tap-to-hide UI, and records synced **H.264 MP4 + optional phone-mic AAC audio** straight to your phone's Gallery.
-- **Hardware Bring-Up & Raw Capture (`host/soniccam_bringup.py`):** Automated 64-mic health check, synthetic 96 kS/s link test, and Acoular-compatible beamforming using [docs/soniccam64_acoular_micgeom.xml](docs/soniccam64_acoular_micgeom.xml).
+<p align="center">
+  <img src="docs/renders/soniccam_live_cat_demo.gif" alt="دمو زنده دوربین آکوستیک SonicCam-64 روی گوشی اندروید" width="760" />
+</p>
 
----
+<div align="center" dir="rtl">
 
-## Measurements, PCB Layout & 3D Renders
+**[▶️ مشاهده / دانلود ویدیو کامل 720p با صدا (`soniccam_live_cat_demo.mp4` — ۱۱ ثانیه)](https://github.com/poryarastegar813-boop/sonic_camera/raw/main/docs/renders/soniccam_live_cat_demo.mp4)**
 
-| Live 64-Mic Bring-Up Diagnostics (96 kS/s) | Routed 4-Layer PCB Layout |
-|---|---|
-| ![Live 64-mic RMS, 0-48 kHz spectrum & beamforming diagnostics](docs/renders/bringup_live_diagnostics.png) | ![Routed 4-layer PCB: F.Cu signals and In2.Cu power islands](docs/renders/soniccam_pcb_layout.png) |
+### سخت‌افزار ساخته‌شده (نمونه واقعی درون قاب پرینت‌شده FDM)
 
-| Full MJF Enclosure Concept (Front Hero Render) | Populated 64-Mic PCB Render |
-|---|---|
-| ![Assembled SonicCam-64 front hero render](docs/renders/soniccam_enclosure_front_hero.png) | ![Populated 64-mic matte-black ENIG PCB hero render](docs/renders/soniccam_pcb_hero.png) |
+</div>
 
-| Front Acoustic Baffle Side Render | Simulated 64-Mic Vogel Spiral PSF |
-|---|---|
-| ![Front acoustic baffle side of 64-mic PCB](docs/renders/soniccam_pcb_baffle_side.png) | ![64-mic Vogel spiral Point Spread Function simulation](docs/array_psf_simulation.png) |
+| نمای جلو — آرایه ۶۴ میکروفون مشکی مات و لنز هم‌محور M12 | نمای پشت — قاب نازک سه‌تکه FDM، دسته ارگونومیک و یک کابل USB-C |
+| :---: | :---: |
+| ![نمای جلو دوربین آکوستیک SonicCam-64](docs/renders/soniccam_assembled_front_real.jpg) | ![نمای پشت دوربین آکوستیک SonicCam-64](docs/renders/soniccam_assembled_back_real.jpg) |
 
-![SonicCam-64 exploded hardware and simulated 64-channel multi-source acoustic map](docs/renders/soniccam_showcase_clean.png)
+<div dir="rtl">
 
-*Product renders above show the earlier component placement and full MJF enclosure concept; the real photos at the top and [soniccam_pcb_layout.png](docs/renders/soniccam_pcb_layout.png) show the shipped Rev 1 PCB and slim FDM case.*
+> [!NOTE]
+> **تست‌شده روی سخت‌افزار واقعی:** تمام `64/64` میکروفون فعال (همدوسی فاز فرکانس پایین `0.92–0.99`)، انتقال پایدار `12.71 MB/s` با نرخ `96 kS/s` روی رابط Sync FT245 FIFO بدون حتی یک گسستگی یا سرریز (`0` sequence gaps / `0` FIFO overruns)، جبران‌سازی زنده سرعت صوت با سنسور دما و رطوبت `SHT40` و استریم هم‌زمان ویدیوی `720p UVC` از روی فقط یک کابل USB-C.
 
 ---
 
-## Repository Layout
+## 💡 چرا این پروژه انقلابی است؟
 
-```text
-boards/main/       KiCad 10 project, 4-sheet schematic, 4-layer PCB, symbols & footprints
-mfg/main/          Fabrication outputs: Gerbers, BOM (275 parts), CPL, PDFs, STEP, ERC/DRC & export.sh
-fpga/              Cyclone IV E Verilog gateware, SDC constraints, pin generator & compiled soniccam.rbf
-fw/rp2040/         MicroPython PIO Passive Serial FPGA loader, SPI control & SHT40 telemetry
-host/              FT232HL EEPROM programmer, bring-up diagnostics, OpenCV viewer & live Functional BF web UI
-android/           Standalone Android USB-OTG app (native C11 DSP + direct UVC MJPEG + MP4/AAC recorder)
-mech/              Full 3-part MJF/FDM housing (.sc/.step) and fast open-front FDM slim case (mech/fdm_case/)
-docs/              Assembly & bring-up guide, Acoular mic geometry XML, PSF plots, photos & live demo
+دوربین‌های آکوستیک فراصوت تجاری ۶۴ کاناله (مثل `Fluke ii900`، `HIKMICRO AI56` و `Sorama CAM64`) معمولاً بین **۴,۰۰۰ تا ۱۲,۰۰۰+ دلار** قیمت دارند و دسترسی به داده خام میکروفون‌ها را قفل می‌کنند.
+
+**SonicCam-64** همان فیزیک آرایه ۶۴ میکروفونی را روی یک **برد ۴ لایه تک‌رو (Single-sided Assembly)** با حدود **۶۱.۶۵ دلار** قطعات الکترونیکی (**~۱۰۰ دلار** برای کل سر سنسور شامل برد، قطعات، دوربین نوری و پیچ‌ومهره) پیاده‌سازی می‌کند و موارد زیر را به‌صورت کاملاً متن‌باز در اختیارتان می‌گذارد:
+
+- دسترسی مستقیم به **داده خام و فشرده‌نشده ۶۴ کانال `96 kS/s`**
+- فایل‌های کامل طراحی مدار و برد در **KiCad 10** (`0` خطای ERC و `0` خطای DRC)
+- فایل‌های آماده سفارش تولید: **Gerber**، **BOM**، **CPL** و فایل سه‌بعدی **STEP**
+- کد منبع **Verilog** و فایل برنامه‌ریزی آماده **FPGA Bitstream (`soniccam.rbf`)**
+- فایل‌های طراحی **قاب سه‌بعدی (STL / STEP)** در دو نسخه: سریع FDM و حرفه‌ای MJF
+- اپلیکیشن آماده برای **اندروید (USB-OTG بدون نیاز به روت)** و **لینوکس (رابط وب زنده)**
+
+---
+
+## 🏗️ معماری سیستم
+
+</div>
+
+```mermaid
+flowchart LR
+    subgraph Array["آرایه ۶۴ میکروفون (مارپیچ ووگل)"]
+        MICS["64× Knowles SPH0641LM4H-1<br/>PDM Ultrasonic MEMS"]
+    end
+
+    subgraph Core["پردازش و کنترل روی برد اصلی"]
+        CLK["49.152 MHz Osc +<br/>CDCLVC1108 Buffer"]
+        FPGA["Intel Cyclone IV E<br/>EP4CE10E22I7N<br/>(64-ch DDR PDM + CIC + FIFO)"]
+        FT["FT232HL<br/>(Sync FT245 FIFO · 60 MHz)"]
+        RP["RP2040 Supervisor<br/>(PIO FPGA Loader + Telemetry)"]
+        FLASH["W25Q128JVSIQ<br/>16 MB Flash (soniccam.rbf)"]
+        SHT["SHT40<br/>دما / رطوبت / سرعت صوت"]
+        CAM["دوربین هم‌محور<br/>M12 UVC 1080p (J2)"]
+        HUB["FE1.1S<br/>USB 2.0 HS Hub"]
+    end
+
+    subgraph Host["دستگاه میزبان"]
+        APP["گوشی اندروید (USB-OTG)<br/>یا کامپیوتر لینوکس"]
+    end
+
+    CLK --> MICS
+    CLK --> FPGA
+    MICS -->|"64× PDM · 3.072 MHz"| FPGA
+    FPGA -->|"132-byte frames · 12.7 MB/s"| FT
+    FLASH --> RP
+    RP -->|"8 MHz Passive Serial"| FPGA
+    SHT -->|"I2C (0x44)"| RP
+    FT --> HUB
+    RP --> HUB
+    CAM --> HUB
+    HUB ==>|"یک کابل USB-C"| APP
 ```
 
-## Credits & Attribution
+<div dir="rtl">
 
-- Sample industrial compressor photo used as the background on the right half of `docs/renders/soniccam_showcase_clean.png`: [File:Tērvete Biogas plant in Kroņauce (40).jpg](https://commons.wikimedia.org/wiki/File:T%C4%93rvete_Biogas_plant_in_Kro%C5%86auce_(40).jpg) by **Vasyatka1**, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) (cropped, desaturated, and overlaid with a simulated 64-channel acoustic beamforming map).
+---
+
+## 📊 مشخصات فنی
+
+</div>
+
+| ویژگی | مشخصات دقیق |
+| :--- | :--- |
+| **آرایه میکروفون** | 64× `Knowles SPH0641LM4H-1` فراصوت Bottom-Port PDM MEMS در مارپیچ ووگل `146.2 mm` (دهانه آکوستیک حدود `140 mm` در سند طراحی) |
+| **پهنای باند و نرخ نمونه‌برداری** | حدود `0.1 – 48 kHz` (کلاک PDM برابر `3.072 MHz` ← خروجی هم‌زمان ۶۴ کانال PCM با نرخ `96 kS/s` یا `48 kS/s`) |
+| **تفکیک زاویه‌ای (Resolution)** | حدود `12°` در `10 kHz` · حدود `6°` در `20 kHz` · **حدود `3.0° × 3.7°` در `40 kHz`** (مناسب تشخیص نشت هوای فشرده، خلأ و کرونا) |
+| **پردازنده FPGA** | Intel/Altera Cyclone IV E `EP4CE10E22I7N` (۱۰,۳۲۰ واحد منطقی، گیرنده ۶۴ کاناله DDR PDM، فیلتر CIC مرتبه ۳ و بافر ۱۶ کیلوبایتی) |
+| **کنترلر و کالیبراسیون** | `RP2040` (بارگذاری خودکار بیت‌استریم FPGA هنگام روشن شدن از طریق PIO Passive Serial با سرعت `8 MHz`) + سنسور `SHT40` |
+| **رابط تک‌کابل USB-C** | هاب USB 2.0 HS با چیپ `FE1.1S` برای ترکیب `FT232HL` (دیتای صدا)، `RP2040` (کنترل و دما) و دوربین هم‌محور M12 UVC (`J2`) |
+| **برد مدار چاپی (PCB)** | هشت‌ضلعی `168 mm`، ۴ لایه FR-4، ضخامت `1.6 mm`، سولدرماسک مشکی مات، روکش `ENIG`، مونتاژ یک‌طرفه (Top)، صفحه GND یکپارچه در `In1.Cu` |
+| **هزینه هسته سخت‌افزار** | **$61.65** قطعات PCBA (۲۷۵ قطعه) · **حدود $97–$103** کل سر سنسور (برد + قطعات + دوربین UVC + پیچ‌ومهره، در سفارش ۵ عددی) |
+
+<div dir="rtl">
+
+---
+
+## 💰 برآورد هزینه ساخت
+
+</div>
+
+| بخش | توضیحات | هزینه تقریبی (هر دستگاه) |
+| :--- | :--- | :---: |
+| **قطعات الکترونیکی روی برد** | ۲۷۵ قطعه SMD شامل ۶۴ میکروفون، FPGA، FT232HL، RP2040 و… (فهرست کامل در [BOM](mfg/main/soniccam_main_bom.csv)) | **`$61.65`** |
+| **ساخت برد ۴ لایه ENIG + مونتاژ** | تقسیم‌شده روی یک سفارش ۵ عددی برد (مونتاژ فقط سمت رو / Top) | **`~$18–$22`** |
+| **دوربین هم‌محور M12 UVC** | ماژول ۳۲×۳۲ میلی‌متری USB 2.0 (تست‌شده با `Innomaker U20CAM-1080p-S1` یا مدل‌های OV2710 / IMX291) | **`~$12–$15`** |
+| **پیچ‌ومهره، اینسرت و گسکت** | پیچ‌ها، اسپیسرهای M2، اینسرت برنجی و ورق فوم آکوستیک `0.5 mm` | **`~$5`** |
+| **جمع کل هسته دستگاه** | **برد + قطعات + دوربین نوری + اتصالات** | **حدود `$97–$103`** |
+| *قاب سه‌بعدی (اختیاری)* | پرینت صنعتی MJF PA12 یا پرینت خانگی FDM با PLA/PETG/ASA | `~$45` (MJF) / `~$6` (FDM) |
+
+<div dir="rtl">
+
+> [!TIP]
+> **نسخه اقتصادی‌تر (~$45 قطعات):** اگر فقط محدوده شنیداری (`≤20 kHz`) مد نظرتان است، می‌توانید میکروفون‌های `SPH0641LM4H-1` (حدود `$0.50`) را با `MSM261DDB019` (حدود `$0.22`) جایگزین کنید. برای تشخیص نشت فراصوتی تا `80 kHz` همان `SPH0641LM4H-1` را نگه دارید.
+
+---
+
+## 🛠️ راهنمای ساخت سریع (گام‌به‌گام)
+
+> برای جزئیات کامل، جداول پین‌آوت، لیست کامل ۲۷۵ قطعه، تست مولتی‌متر و دستورات دقیق، حتماً **[راهنمای کامل ساخت و راه‌اندازی (`docs/ASSEMBLY_AND_BRINGUP.md`)](docs/ASSEMBLY_AND_BRINGUP.md)** را بخوانید.
+
+### گام ۱ — سفارش ساخت برد PCB و مونتاژ (PCBA)
+فایل‌های زیر را از پوشه [mfg/main/](mfg/main/) مستقیماً در سایت سازنده برد (مثل JLCPCB) آپلود کنید:
+- فایل گربر: [soniccam_main_gerbers.zip](mfg/main/soniccam_main_gerbers.zip)
+- لیست قطعات (BOM): [soniccam_main_bom.csv](mfg/main/soniccam_main_bom.csv)
+- مختصات مونتاژ (CPL): [soniccam_main_cpl.csv](mfg/main/soniccam_main_cpl.csv)
+
+> تنظیمات برد: ۴ لایه، FR-4، ضخامت `1.6 mm`، سولدرماسک **مشکی مات (Matte Black)**، روکش **ENIG**، مونتاژ یک‌طرفه سمت **Top**.
+
+### گام ۲ — اتصال و نصب دوربین هم‌محور M12 UVC (`J2`)
+یک ماژول دوربین `32×32 mm` USB 2.0 (مثل `Innomaker U20CAM-1080p-S1` با ترتیب پایه `V M P G G`) را به هدر `J2` روی برد (`+5V, D-, D+, GND`) وصل کنید:
+- **روش A (بدون لحیم‌کاری):** کابل آداپتور کوتاه ۵ پین `JST-PH 2.0 mm` به ۴ پین `JST-GH 1.25 mm` (اتصال مستقیم ۱ به ۱ بدون هیچ ضربدری!).
+- **روش B (لحیم‌کاری مستقیم):** برداشتن هر دو کانکتور سفید و اتصال ۴ سیم کوتاه (رشته‌های `D+` و `D-` را کمی به هم بتابانید). جدول دقیق پین‌آوت و تست مولتی‌متر در **[مرحله ۲ راهنمای مونتاژ](docs/ASSEMBLY_AND_BRINGUP.md#مرحله-۲--سیمکشی-و-نصب-ماژول-دوربین-هممحور-m12-uvc)** آمده است.
+
+### گام ۳ — پرینت سه‌بعدی قاب
+دو گزینه آماده در پوشه [mech/](mech/) قرار دارد:
+- **قاب نازک و سریع FDM ([mech/fdm_case/](mech/fdm_case/)):** چاپ یک‌صفحه‌ای (~۳.۷ ساعت، حدود ۱۷۳ گرم فیلامنت، بدون ساپورت و بدون نیاز به اینسرت حرارتی!). فقط `6× M3×12` پیچ و `6× M3` مهره شش‌گوش لازم است.
+- **قاب کامل سه‌تکه MJF PA12 / FDM ([mech/](mech/)):** شامل `front_baffle`، `rear_shell` و `pistol_grip` با ۶۴ بوقک پخ‌دار و اینسرت‌های برنجی حرارتی.
+
+### گام ۴ — فلش کردن فریمور `RP2040`، بارگذاری FPGA و تنظیم `FT232HL`
+1. روی `RP2040` (درایو `RPI-RP2`) فایل رسمی MicroPython (`.uf2`) را کپی کنید.
+2. فایل‌های `fw/rp2040/main.py` و بیت‌استریم آماده `fpga/output_files/soniccam.rbf` را با `mpremote` آپلود کنید — از این به بعد، FPGA در هر بار روشن شدن به‌صورت **خودکار** بوت می‌شود!
+3. فقط یک‌بار EEPROM چیپ `FT232HL` را با اسکریپت `host/program_ft232h_eeprom.py --program` برنامه‌ریزی کنید.
+
+> [!WARNING]
+> **نکته حیاتی EEPROM:** پایه `ACBUS7` (`PWRSAV#`) روی این برد متصل نیست؛ بنابراین بایت `0x01` باید دقیقاً `0x00` باشد. **هرگز** از `FtdiEeprom.initialize()` در `pyftdi` به‌طور مستقیم روی EEPROM خام استفاده نکنید و حتماً اسکریپت [host/program_ft232h_eeprom.py](host/program_ft232h_eeprom.py) را اجرا کنید.
+
+### گام ۵ — اجرای اپلیکیشن روی لینوکس یا اندروید
+
+</div>
+
+```bash
+# ۱) محیط پایتون و پیش‌نیازها (در ریشه پروژه)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install mpremote pyftdi numpy matplotlib opencv-python
+
+# ۲) بررسی سلامت ۶۴ میکروفون و تست لینک 96 kS/s
+python host/soniccam_bringup.py --port /dev/ttyACM0 --mode 0 --gain 2
+
+# ۳) اجرای رابط وب زنده دوربین آکوستیک (http://127.0.0.1:8765)
+python host/soniccam_web.py --camera /dev/video0 --rp-port /dev/ttyACM0
+```
+
+<div dir="rtl">
+
+---
+
+## 💻 نرم‌افزارها (لینوکس و اندروید)
+
+- **رابط وب زنده کامپیوتر ([`host/soniccam_web.py`](host/soniccam_web.py)):** اجرای زنده **Functional Beamforming** (`DAS` / `Sharp ν=6` / `Laser ν=10`) با سرعت حدود `~20 fps`، سیستم دو مرحله‌ای حذف نویز (`Noise Squelch`) برای تصویر شفاف در اتاق ساکت، طیف‌سنج زنده `0–48 kHz`، هم‌پوشانی تصویر دوربین `UVC` و تولیدکننده صوت تست چپ/راست روی آدرس `http://127.0.0.1:8765`.
+- **اپلیکیشن مستقل اندروید USB-OTG ([`android/`](android/)):** قابل ساخت با `./android/build_apk.sh` (از طریق `podman` و Android NDK `27.3.13750724`)؛ ارتباط مستقیم و **بدون نیاز به روت** با `RP2040`، `FT232HL` و دوربین `UVC` (`usbdevfs` MJPEG)، اجرای Native C11 Functional Beamforming، پشتیبانی از حالت عمودی و افقی + پنهان‌کردن رابط کاربری با لمس صفحه، و ضبط ویدیوی هم‌زمان **H.264 MP4 + صدای AAC** مستقیم در گالری گوشی.
+- **اسکریپت راه‌اندازی و تست سخت‌افزار ([`host/soniccam_bringup.py`](host/soniccam_bringup.py)):** بررسی خودکار سلامت هر ۶۴ میکروفون، تست لینک مصنوعی `96 kS/s` و سازگار با مختصات **Acoular** در فایل [docs/soniccam64_acoular_micgeom.xml](docs/soniccam64_acoular_micgeom.xml).
+
+---
+
+## 🖼️ اندازه‌گیری‌ها، طرح PCB و رندرهای سه‌بعدی
+
+</div>
+
+| دیاگرام عیب‌یابی ۶۴ میکروفون (96 kS/s) | طراحی ۴ لایه PCB |
+| :---: | :---: |
+| ![دیاگرام عیب‌یابی ۶۴ میکروفون](docs/renders/bringup_live_diagnostics.png) | ![طرح برد ۴ لایه SonicCam-64](docs/renders/soniccam_pcb_layout.png) |
+
+| رندر قاب کامل MJF (نمای جلو) | رندر برد ۶۴ میکروفونی مونتاژشده |
+| :---: | :---: |
+| ![رندر جلو قاب کامل MJF](docs/renders/soniccam_enclosure_front_hero.png) | ![رندر برد مشکی مات ENIG](docs/renders/soniccam_pcb_hero.png) |
+
+| رندر سمت آکوستیک برد (محل ۶۴ حفره) | شبیه‌سازی تابع PSF آرایه مارپیچ ووگل |
+| :---: | :---: |
+| ![سمت آکوستیک برد SonicCam-64](docs/renders/soniccam_pcb_baffle_side.png) | ![شبیه‌سازی PSF آرایه ۶۴ میکروفونی](docs/array_psf_simulation.png) |
+
+<p align="center">
+  <img src="docs/renders/soniccam_showcase_clean.png" alt="نمای منفجرشده سخت‌افزار و نقشه آکوستیک شبیه‌سازی‌شده SonicCam-64" width="900" />
+</p>
+
+<div dir="rtl">
+
+*رندرهای محصول بالا مفهوم قاب کامل MJF و چیدمان اولیه را نشان می‌دهند؛ عکس‌های واقعی در بالای صفحه و فایل [soniccam_pcb_layout.png](docs/renders/soniccam_pcb_layout.png) مربوط به برد نهایی Rev 1 و قاب نازک FDM ساخته‌شده هستند.*
+
+---
+
+## 📂 ساختار مخزن
+
+</div>
+
+```text
+boards/main/       پروژه کامل KiCad 10، شماتیک ۴ صفحه‌ای، PCB چهارلایه، سمبل‌ها و فوت‌پرینت‌ها
+mfg/main/          خروجی‌های تولید: Gerber، BOM (۲۷۵ قطعه)، CPL، PDF شماتیک/برد، STEP و گزارش‌های ERC/DRC
+fpga/              کد Verilog پردازنده Cyclone IV E، محدودیت‌های SDC، مولد پین و بیت‌استریم آماده soniccam.rbf
+fw/rp2040/         فریمور MicroPython برای بارگذاری FPGA با PIO Passive Serial، کنترل SPI و سنسور SHT40
+host/              برنامه‌ریز EEPROM چیپ FT232HL، ابزار تست ۶۴ میکروفون، نمایشگر OpenCV و وب‌اپ زنده
+android/           سورس اپلیکیشن مستقل اندروید USB-OTG (موتور DSP بومی C11 + UVC MJPEG + ضبط MP4/AAC)
+mech/              قاب سه‌تکه کامل MJF/FDM (فایل‌های .sc / .step) و قاب نازک و سریع FDM (در mech/fdm_case/)
+docs/              راهنمای فارسی و انگلیسی ساخت و راه‌اندازی، فایل XML آکولار، نمودار PSF، عکس‌ها و دمو ویدیویی
+README_EN.md       مستندات اصلی به زبان انگلیسی
+```
+
+<div dir="rtl">
+
+---
+
+## 🙏 قدردانی و منابع
+
+- این مخزن نسخه مستندسازی‌شده و فارسی‌سازی‌شده پروژه متن‌باز **[jlcjak/sonic_camera](https://github.com/jlcjak/sonic_camera)** (ساخته‌شده با [Backplane](https://github.com/BackplaneWorks/Backplane)) است. تمامی حقوق طراحی سخت‌افزار، گیت‌ویر و نرم‌افزارهای اصلی متعلق به سازنده اصلی است.
+- عکس پس‌زمینه صنعتی در نیمه راست تصویر `docs/renders/soniccam_showcase_clean.png`: فایل [File:Tērvete Biogas plant in Kroņauce (40).jpg](https://commons.wikimedia.org/wiki/File:T%C4%93rvete_Biogas_plant_in_Kro%C5%86auce_(40).jpg) اثر **Vasyatka1** تحت مجوز [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) (برش‌خورده، بدون رنگ و ترکیب‌شده با نقشه شبیه‌سازی‌شده Beamforming).
+
+---
+
+<div align="center">
+
+**اگر این پروژه برای شما مفید بود، به مخزن اصلی در گیت‌هاب و این مخزن یک ستاره بدهید!** ⭐
+
+</div>
+
+</div>
